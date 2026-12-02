@@ -21,9 +21,10 @@ WHERE au.deleted_at IS NULL`
 
 const canonicalDirectoryColumns = `
 SELECT au.id AS app_user_id, au.auth_user_id,
-       COALESCE(NULLIF(ap.full_name, ''), au.full_name) AS full_name,
+       COALESCE(ap.full_name, '') AS full_name,
        au.email,
-       COALESCE(NULLIF(ap.phone, ''), au.phone) AS phone,
+       ap.phone, COALESCE(ap.jabatan, '') AS jabatan,
+       COALESCE(ap.golongan, '') AS golongan,
        ap.nip, ap.nik, ap.alamat, ap.gelar_depan, ap.gelar_belakang,
        am.role, am.status, am.created_at, am.updated_at`
 
@@ -39,7 +40,7 @@ func (r *CanonicalRepository) List(ctx context.Context, query DirectoryQuery) ([
 	}
 	where, args := canonicalDirectoryFrom, []any{identityApplicationCode}
 	if query.Keyword != "" {
-		where += ` AND (au.full_name ILIKE ? OR au.email ILIKE ? OR COALESCE(au.phone, '') ILIKE ? OR COALESCE(ap.nip, '') ILIKE ?)`
+		where += ` AND (COALESCE(ap.full_name, '') ILIKE ? OR au.email ILIKE ? OR COALESCE(ap.phone, '') ILIKE ? OR COALESCE(ap.nip, '') ILIKE ?)`
 		term := "%" + query.Keyword + "%"
 		args = append(args, term, term, term, term)
 	}
@@ -55,9 +56,9 @@ func (r *CanonicalRepository) List(ctx context.Context, query DirectoryQuery) ([
 	if err := r.db.WithContext(ctx).Raw("SELECT COUNT(*) "+where, args...).Scan(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("count canonical Klinik directory: %w", err)
 	}
-	sortColumn := map[string]string{"full_name": "au.full_name", "email": "au.email", "role": "am.role", "status": "am.status", "created_at": "am.created_at", "updated_at": "am.updated_at"}[query.SortBy]
+	sortColumn := map[string]string{"full_name": "COALESCE(ap.full_name, '')", "email": "au.email", "role": "am.role", "status": "am.status", "created_at": "am.created_at", "updated_at": "am.updated_at"}[query.SortBy]
 	if sortColumn == "" {
-		sortColumn = "au.full_name"
+		sortColumn = "COALESCE(ap.full_name, '')"
 	}
 	sortOrder := "ASC"
 	if strings.EqualFold(query.SortOrder, "desc") {
@@ -164,11 +165,6 @@ func (r *CanonicalRepository) mutate(ctx context.Context, actorAppUserID, target
 			}
 			if count <= 1 {
 				return ErrLastAdminMutation
-			}
-		}
-		if !disableOnly {
-			if err := tx.Exec(`INSERT INTO public.app_pegawai (app_user_id, full_name, phone, nip, nik, alamat, gelar_depan, gelar_belakang) VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) ON CONFLICT (app_user_id) DO UPDATE SET full_name=EXCLUDED.full_name, phone=EXCLUDED.phone, nip=EXCLUDED.nip, nik=EXCLUDED.nik, alamat=EXCLUDED.alamat, gelar_depan=EXCLUDED.gelar_depan, gelar_belakang=EXCLUDED.gelar_belakang, deleted_at=NULL, updated_at=NOW()`, targetAppUserID, input.FullName, input.Phone, input.NIP, input.NIK, input.Alamat, input.GelarDepan, input.GelarBelakang).Error; err != nil {
-				return err
 			}
 		}
 		result := tx.Exec(`UPDATE public.app_memberships AS am SET role = ?, status = ?, updated_at = NOW() FROM public.applications AS a WHERE am.application_id = a.id AND am.app_user_id = ? AND a.code = ? AND a.is_active = TRUE AND am.deleted_at IS NULL`, newRole, newStatus, targetAppUserID, identityApplicationCode)

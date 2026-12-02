@@ -48,6 +48,8 @@ type DirectoryUser struct {
 	FullName      string           `gorm:"column:full_name" json:"fullName"`
 	Email         string           `gorm:"column:email" json:"email"`
 	Phone         *string          `gorm:"column:phone" json:"phone,omitempty"`
+	Jabatan       string           `gorm:"column:jabatan" json:"jabatan,omitempty"`
+	Golongan      string           `gorm:"column:golongan" json:"golongan,omitempty"`
 	NIP           *string          `gorm:"column:nip" json:"nip,omitempty"`
 	NIK           *string          `gorm:"column:nik" json:"nik,omitempty"`
 	Alamat        *string          `gorm:"column:alamat" json:"alamat,omitempty"`

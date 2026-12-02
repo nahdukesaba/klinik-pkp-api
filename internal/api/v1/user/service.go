@@ -31,6 +31,12 @@ type DirectoryQuery struct {
 }
 
 type DirectoryUpdate struct {
+	Role   MembershipRole   `json:"role" validate:"required,oneof=admin user"`
+	Status MembershipStatus `json:"status" validate:"required,oneof=pending approved rejected disabled"`
+}
+
+type DirectoryCreate struct {
+	Email         string           `json:"email" validate:"required,email"`
 	FullName      string           `json:"fullName" validate:"required,ne=null,ne=NULL,ne=Null"`
 	Phone         string           `json:"phone" validate:"-"`
 	NIP           string           `json:"nip" validate:"-"`
@@ -40,11 +46,6 @@ type DirectoryUpdate struct {
 	GelarBelakang string           `json:"gelarBelakang" validate:"-"`
 	Role          MembershipRole   `json:"role" validate:"required,oneof=admin user"`
 	Status        MembershipStatus `json:"status" validate:"required,oneof=pending approved rejected disabled"`
-}
-
-type DirectoryCreate struct {
-	Email string `json:"email" validate:"required,email"`
-	DirectoryUpdate
 }
 
 type DirectoryStore interface {
@@ -67,16 +68,17 @@ type Service struct {
 }
 
 type CurrentUser struct {
-	ID         uuid.UUID `json:"id"`
-	AppUserID  uuid.UUID `json:"appUserId"`
-	AuthUserID uuid.UUID `json:"authUserId"`
-	Name       string    `json:"name"`
-	Email      string    `json:"email"`
-	Phone      string    `json:"phone,omitempty"`
-	NIP        string    `json:"nip,omitempty"`
-	Role       string    `json:"role"`
-	Status     string    `json:"status"`
-	IsActive   bool      `json:"is_active"`
+	ID              uuid.UUID `json:"id"`
+	AppUserID       uuid.UUID `json:"appUserId"`
+	AuthUserID      uuid.UUID `json:"authUserId"`
+	Name            string    `json:"name"`
+	Email           string    `json:"email"`
+	Phone           string    `json:"phone,omitempty"`
+	NIP             string    `json:"nip,omitempty"`
+	Role            string    `json:"role"`
+	Status          string    `json:"status"`
+	IsActive        bool      `json:"is_active"`
+	ProfileComplete bool      `json:"profileComplete"`
 }
 
 func NewService(db *gorm.DB, centralBaseURL ...string) *Service {
@@ -113,7 +115,7 @@ func (s *Service) GetCurrentUser(ctx context.Context, appUserID uuid.UUID) (*Cur
 	if canonical.NIP != nil {
 		nip = *canonical.NIP
 	}
-	return &CurrentUser{ID: canonical.AppUserID, AppUserID: canonical.AppUserID, AuthUserID: *canonical.AuthUserID, Name: canonical.FullName, Email: canonical.Email, Phone: phone, NIP: nip, Role: canonical.Role, Status: canonical.MembershipStatus, IsActive: true}, nil
+	return &CurrentUser{ID: canonical.AppUserID, AppUserID: canonical.AppUserID, AuthUserID: *canonical.AuthUserID, Name: canonical.FullName, Email: canonical.Email, Phone: phone, NIP: nip, Role: canonical.Role, Status: canonical.MembershipStatus, IsActive: true, ProfileComplete: canonical.IsProfileComplete()}, nil
 }
 
 func (s *Service) List(ctx context.Context, query DirectoryQuery) ([]DirectoryUser, int64, error) {
@@ -161,7 +163,7 @@ func (s *Service) Create(ctx context.Context, authorization string, input Direct
 
 func (s *Service) Update(ctx context.Context, actorAppUserID, targetAppUserID uuid.UUID, input DirectoryUpdate) (*DirectoryUser, error) {
 	normalizeUpdate(&input)
-	if actorAppUserID == uuid.Nil || targetAppUserID == uuid.Nil || input.FullName == "" || !validRole(input.Role) || !validStatus(input.Status) {
+	if actorAppUserID == uuid.Nil || targetAppUserID == uuid.Nil || !validRole(input.Role) || !validStatus(input.Status) {
 		return nil, ErrInvalidDirectoryMutation
 	}
 	return s.directory.Update(ctx, actorAppUserID, targetAppUserID, input)
@@ -190,9 +192,6 @@ func (s *Service) ListApprovedApplications(ctx context.Context, appUserID uuid.U
 
 func normalizeCreate(input *DirectoryCreate) {
 	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
-	normalizeUpdate(&input.DirectoryUpdate)
-}
-func normalizeUpdate(input *DirectoryUpdate) {
 	input.FullName = strings.TrimSpace(input.FullName)
 	input.Phone = strings.TrimSpace(input.Phone)
 	input.NIP = strings.TrimSpace(input.NIP)
@@ -200,6 +199,10 @@ func normalizeUpdate(input *DirectoryUpdate) {
 	input.Alamat = strings.TrimSpace(input.Alamat)
 	input.GelarDepan = strings.TrimSpace(input.GelarDepan)
 	input.GelarBelakang = strings.TrimSpace(input.GelarBelakang)
+	input.Role = MembershipRole(strings.ToLower(strings.TrimSpace(string(input.Role))))
+	input.Status = MembershipStatus(strings.ToLower(strings.TrimSpace(string(input.Status))))
+}
+func normalizeUpdate(input *DirectoryUpdate) {
 	input.Role = MembershipRole(strings.ToLower(strings.TrimSpace(string(input.Role))))
 	input.Status = MembershipStatus(strings.ToLower(strings.TrimSpace(string(input.Status))))
 }

@@ -133,7 +133,7 @@ func browserSSOTestService() (*BrowserSSOService, *fakeBrowserSSOFlowStore, *fak
 	users := &fakeBrowserSSOUsers{canonical: &identity.KlinikIdentity{
 		AppUserID: testAppUserID, AuthUserID: &authUserID,
 		Email: "person@example.com", FullName: "Pegawai Klinik",
-		Phone: &phone, NIP: &nip, Role: "user", MembershipStatus: "approved",
+		Phone: &phone, Golongan: "III/a", NIP: &nip, Role: "user", MembershipStatus: "approved",
 		ApplicationCode: identity.KlinikApplicationCode,
 	}}
 	return NewBrowserSSOService(browserSSOTestConfig(), flows, central, users), flows, central, users
@@ -233,7 +233,7 @@ func TestBrowserSSOExchangeUsesTrustedContractAndLinkedIdentity(t *testing.T) {
 	}
 	if result.Session.AccessToken != "central-access" || result.User.ID != testAppUserID ||
 		result.User.AppUserID != testAppUserID || result.User.Role != "user" ||
-		result.User.NIP != "198001012010011001" {
+		result.User.NIP != "198001012010011001" || !result.User.ProfileComplete {
 		t.Fatalf("unexpected authenticated result: %#v", result)
 	}
 }
@@ -366,9 +366,10 @@ func TestBrowserSSOExchangeHandlerReturnsStructuredSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, ok := payload.Data.(map[string]any)
+	user, userOK := data["user"].(map[string]any)
 	if response.StatusCode != http.StatusOK || !payload.Success || !ok ||
 		data["status"] != "authenticated" || data["accessToken"] != "central-access" ||
-		data["refreshToken"] != "central-refresh" {
+		data["refreshToken"] != "central-refresh" || !userOK || user["profileComplete"] != true {
 		t.Fatalf("unexpected exchange response: status=%d payload=%#v", response.StatusCode, payload)
 	}
 }

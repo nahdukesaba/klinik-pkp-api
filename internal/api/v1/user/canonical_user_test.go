@@ -49,7 +49,7 @@ func (f *fakeDirectoryStore) Update(_ context.Context, actor, target uuid.UUID, 
 	if f.updateErr != nil {
 		return nil, f.updateErr
 	}
-	result := DirectoryUser{AppUserID: target, FullName: input.FullName, Role: input.Role, Status: input.Status}
+	result := DirectoryUser{AppUserID: target, Role: input.Role, Status: input.Status}
 	return &result, nil
 }
 func (f *fakeDirectoryStore) Disable(_ context.Context, actor, target uuid.UUID) error {
@@ -117,15 +117,15 @@ func TestCanonicalDetailUsesAppUserIDAndEmployeeProfile(t *testing.T) {
 	}
 }
 
-func TestCanonicalUpdateCarriesProfileAndMembershipOnly(t *testing.T) {
+func TestCanonicalUpdateCarriesMembershipOnly(t *testing.T) {
 	actor, target := uuid.New(), uuid.New()
 	store := &fakeDirectoryStore{}
-	input := DirectoryUpdate{FullName: " Pegawai Baru ", Phone: " 0812 ", NIP: " 123 ", NIK: " 456 ", Alamat: " Jalan ", GelarDepan: " Dr. ", GelarBelakang: " M.T. ", Role: RoleUser, Status: StatusRejected}
+	input := DirectoryUpdate{Role: RoleUser, Status: StatusRejected}
 	_, err := newServiceWithStores(nil, nil, store, nil).Update(context.Background(), actor, target, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.updateActor != actor || store.updateTarget != target || store.updateInput.FullName != "Pegawai Baru" || store.updateInput.NIP != "123" || store.updateInput.Role != RoleUser || store.updateInput.Status != StatusRejected {
+	if store.updateActor != actor || store.updateTarget != target || store.updateInput.Role != RoleUser || store.updateInput.Status != StatusRejected {
 		t.Fatalf("canonical mutation changed: %#v", store.updateInput)
 	}
 }
@@ -151,7 +151,7 @@ func TestCreateDelegatesCanonicalProvisioningWithoutPassword(t *testing.T) {
 	user.AppUserID = id
 	store := &fakeDirectoryStore{users: []DirectoryUser{user}}
 	provisioner := &fakeProvisioner{id: id}
-	result, err := newServiceWithStores(nil, nil, store, provisioner).Create(context.Background(), "Bearer central-token", DirectoryCreate{Email: " User@Example.com ", DirectoryUpdate: DirectoryUpdate{FullName: " New User ", Role: RoleUser, Status: StatusPending}})
+	result, err := newServiceWithStores(nil, nil, store, provisioner).Create(context.Background(), "Bearer central-token", DirectoryCreate{Email: " User@Example.com ", FullName: " New User ", Role: RoleUser, Status: StatusPending})
 	if err != nil || result == nil {
 		t.Fatalf("create failed: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestCentralProvisionerForwardsBearerAndCanonicalPayload(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"appUserId": id}})
 	}))
 	defer server.Close()
-	got, err := NewCentralProvisioner(server.URL).Provision(context.Background(), "Bearer trusted", DirectoryCreate{Email: "user@example.com", DirectoryUpdate: DirectoryUpdate{FullName: "User", Role: RoleUser, Status: StatusPending}})
+	got, err := NewCentralProvisioner(server.URL).Provision(context.Background(), "Bearer trusted", DirectoryCreate{Email: "user@example.com", FullName: "User", Role: RoleUser, Status: StatusPending})
 	if err != nil || got != id {
 		t.Fatalf("unexpected Central response: %s %v", got, err)
 	}
@@ -198,8 +198,33 @@ func TestCanonicalAdminRepositoryHasNoLegacyDirectoryDependency(t *testing.T) {
 			t.Fatalf("canonical repository missing %s", required)
 		}
 	}
-	if strings.Contains(text, "update public.app_users set role") || strings.Contains(text, "update public.app_users set status") {
-		t.Fatal("app-level authorization may be written to app_users")
+	for _, forbidden := range []string{"au.full_name", "au.phone", "update public.app_users", "insert into public.app_pegawai", "update public.app_pegawai"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("canonical repository still reads or writes forbidden profile source %q", forbidden)
+		}
+	}
+	for _, field := range []string{"ap.full_name", "ap.phone", "ap.jabatan", "ap.golongan", "ap.nip", "ap.nik", "ap.alamat", "ap.gelar_depan", "ap.gelar_belakang"} {
+		if !strings.Contains(text, field) {
+			t.Fatalf("canonical repository does not read employee field %q", field)
+		}
+	}
+}
+
+func TestKlinikIdentityReadsEmployeeProfileOnlyFromAppPegawai(t *testing.T) {
+	source, err := os.ReadFile("../../../identity/repository.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ToLower(string(source))
+	for _, forbidden := range []string{"app_user.full_name", "app_user.phone"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("Klinik identity still reads legacy profile field %q", forbidden)
+		}
+	}
+	for _, field := range []string{"pegawai.full_name", "pegawai.phone", "pegawai.jabatan", "pegawai.golongan", "pegawai.nip", "pegawai.nik", "pegawai.alamat", "pegawai.gelar_depan", "pegawai.gelar_belakang"} {
+		if !strings.Contains(text, field) {
+			t.Fatalf("Klinik identity does not read employee field %q", field)
+		}
 	}
 }
 

@@ -49,14 +49,15 @@ type BrowserSSOError struct {
 func (e *BrowserSSOError) Error() string { return e.Message }
 
 type BrowserSSOUser struct {
-	ID        uuid.UUID `json:"id"`
-	AppUserID uuid.UUID `json:"appUserId"`
-	Name      string    `json:"name"`
-	Email     string    `json:"email"`
-	Phone     string    `json:"phone,omitempty"`
-	NIP       string    `json:"nip,omitempty"`
-	Role      string    `json:"role"`
-	Status    string    `json:"status"`
+	ID              uuid.UUID `json:"id"`
+	AppUserID       uuid.UUID `json:"appUserId"`
+	Name            string    `json:"name"`
+	Email           string    `json:"email"`
+	Phone           string    `json:"phone,omitempty"`
+	NIP             string    `json:"nip,omitempty"`
+	Role            string    `json:"role"`
+	Status          string    `json:"status"`
+	ProfileComplete bool      `json:"profileComplete"`
 }
 
 type BrowserSSOCompletion struct {
@@ -262,7 +263,7 @@ func (s *BrowserSSOService) Complete(
 			ID: canonical.AppUserID, AppUserID: canonical.AppUserID,
 			Name: canonical.FullName, Email: canonical.Email,
 			Phone: phone, NIP: nip, Role: canonical.Role,
-			Status: canonical.MembershipStatus,
+			Status: canonical.MembershipStatus, ProfileComplete: canonical.IsProfileComplete(),
 		},
 	}, nil
 }

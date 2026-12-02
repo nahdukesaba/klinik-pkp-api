@@ -20,7 +20,10 @@ LEFT JOIN public.app_pegawai AS ap
 WHERE au.deleted_at IS NULL`
 
 const canonicalDirectoryColumns = `
-SELECT au.id AS app_user_id, au.auth_user_id, au.full_name, au.email, au.phone,
+SELECT au.id AS app_user_id, au.auth_user_id,
+       COALESCE(NULLIF(ap.full_name, ''), au.full_name) AS full_name,
+       au.email,
+       COALESCE(NULLIF(ap.phone, ''), au.phone) AS phone,
        ap.nip, ap.nik, ap.alamat, ap.gelar_depan, ap.gelar_belakang,
        am.role, am.status, am.created_at, am.updated_at`
 
@@ -164,14 +167,7 @@ func (r *CanonicalRepository) mutate(ctx context.Context, actorAppUserID, target
 			}
 		}
 		if !disableOnly {
-			result := tx.Exec(`UPDATE public.app_users SET full_name = ?, phone = NULLIF(?, ''), updated_at = NOW() WHERE id = ? AND deleted_at IS NULL`, input.FullName, input.Phone, targetAppUserID)
-			if result.Error != nil {
-				return result.Error
-			}
-			if result.RowsAffected != 1 {
-				return ErrDirectoryUserNotFound
-			}
-			if err := tx.Exec(`INSERT INTO public.app_pegawai (app_user_id, nip, nik, alamat, gelar_depan, gelar_belakang) VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) ON CONFLICT (app_user_id) DO UPDATE SET nip=EXCLUDED.nip, nik=EXCLUDED.nik, alamat=EXCLUDED.alamat, gelar_depan=EXCLUDED.gelar_depan, gelar_belakang=EXCLUDED.gelar_belakang, deleted_at=NULL, updated_at=NOW()`, targetAppUserID, input.NIP, input.NIK, input.Alamat, input.GelarDepan, input.GelarBelakang).Error; err != nil {
+			if err := tx.Exec(`INSERT INTO public.app_pegawai (app_user_id, full_name, phone, nip, nik, alamat, gelar_depan, gelar_belakang) VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) ON CONFLICT (app_user_id) DO UPDATE SET full_name=EXCLUDED.full_name, phone=EXCLUDED.phone, nip=EXCLUDED.nip, nik=EXCLUDED.nik, alamat=EXCLUDED.alamat, gelar_depan=EXCLUDED.gelar_depan, gelar_belakang=EXCLUDED.gelar_belakang, deleted_at=NULL, updated_at=NOW()`, targetAppUserID, input.FullName, input.Phone, input.NIP, input.NIK, input.Alamat, input.GelarDepan, input.GelarBelakang).Error; err != nil {
 				return err
 			}
 		}

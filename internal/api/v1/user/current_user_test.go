@@ -34,7 +34,7 @@ func TestUsersMeReturnsCanonicalDataWithoutLocalUser(t *testing.T) {
 	store := &fakeCurrentUserIdentities{canonical: &identity.KlinikIdentity{
 		AppUserID: appUserID, AuthUserID: &authUserID,
 		Email: "person@example.com", FullName: "Pegawai Klinik",
-		Phone: &phone, NIP: &nip, Role: "admin", MembershipStatus: "approved",
+		Phone: &phone, Golongan: "III/a", NIP: &nip, Role: "admin", MembershipStatus: "approved",
 		ApplicationCode: identity.KlinikApplicationCode,
 	}}
 	handler := NewHandler(newServiceWithIdentityStore(nil, store))
@@ -62,7 +62,7 @@ func TestUsersMeReturnsCanonicalDataWithoutLocalUser(t *testing.T) {
 	if response.StatusCode != http.StatusOK || !payload.Success ||
 		payload.Data.ID != appUserID || payload.Data.AppUserID != appUserID ||
 		payload.Data.AuthUserID != authUserID || payload.Data.Name != "Pegawai Klinik" ||
-		payload.Data.NIP != nip || payload.Data.Role != "admin" || !payload.Data.IsActive {
+		payload.Data.NIP != nip || payload.Data.Role != "admin" || !payload.Data.IsActive || !payload.Data.ProfileComplete {
 		t.Fatalf("unexpected canonical /users/me response: status=%d payload=%#v", response.StatusCode, payload)
 	}
 }

@@ -33,7 +33,8 @@ func main() {
 
 	// INIT HTTP SERVER
 	app := fiber.New(fiber.Config{
-		AppName: "Klinik PKP Sumatera Utara API",
+		AppName:        "Klinik PKP Sumatera Utara API",
+		ReadBufferSize: 16 * 1024,
 		ErrorHandler: func(ctx *fiber.Ctx, err error) error {
 			code := fiber.StatusInternalServerError
 

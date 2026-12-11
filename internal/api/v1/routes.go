@@ -2,6 +2,7 @@ package v1
 
 import (
 	"klinik-pkp-api/config"
+	"klinik-pkp-api/internal/api/v1/analytics"
 	"klinik-pkp-api/internal/api/v1/authentication"
 	"klinik-pkp-api/internal/api/v1/bank-desain"
 	"klinik-pkp-api/internal/api/v1/bsps"
@@ -67,6 +68,7 @@ func SetupRoutes(api fiber.Router, db *gorm.DB, cfg config.Config) {
 	bank_desain.SetupRoutes(api, bank_desain.NewHandler(bank_desain.NewService(db, uploads.NewService("./storage"))))
 	sosialisasi.SetupRoutes(api, sosialisasi.NewHandler(sosialisasi.NewService(db, uploads.NewService("./storage"))))
 	faq.SetupRoutes(api, faq.NewHandler(faq.NewService(db)))
+	analytics.SetupRoutes(api, analytics.NewHandler(analytics.NewService(db)))
 	uploads.SetupRoutes(api)
 
 	// NOT FOUND ROUTE

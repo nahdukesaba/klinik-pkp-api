@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"klinik-pkp-api/config"
+	"klinik-pkp-api/internal/api/v1/analytics"
 	"klinik-pkp-api/internal/api/v1/bank-desain"
 	"klinik-pkp-api/internal/api/v1/bsps"
 	"klinik-pkp-api/internal/api/v1/district"
@@ -38,6 +39,7 @@ func createTables(db *gorm.DB, models ...string) error {
 			&bank_desain.BankDesain{},
 			&kumuh.KawasanKumuh{},
 			&faq.FAQ{},
+			&analytics.PageVisit{},
 		)
 
 		if err != nil {

@@ -302,7 +302,7 @@ func TestBrowserSSOLogoutAndRoutesUseTrustedTargets(t *testing.T) {
 	}
 	if logoutResponse.StatusCode != http.StatusFound || location.Path != "/logout" ||
 		location.Query().Get("client_id") != "klinik-pkp-web" ||
-		location.Query().Get("post_logout_redirect_uri") != "http://localhost:3000/login" ||
+		location.Query().Get("post_logout_redirect_uri") != "http://localhost:3000/" ||
 		strings.Contains(location.String(), "evil.example") {
 		t.Fatalf("logout bridge accepted browser override: %d %q", logoutResponse.StatusCode, location.String())
 	}

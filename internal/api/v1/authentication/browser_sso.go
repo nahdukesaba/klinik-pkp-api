@@ -130,7 +130,12 @@ func (s *BrowserSSOService) LogoutURL(cancelReturn ...string) (string, error) {
 	}
 	query := logoutURL.Query()
 	query.Set("client_id", s.config.SSOClientID)
-	query.Set("post_logout_redirect_uri", s.config.SSOPostLogoutRedirectURI)
+	redirect, err := url.Parse(s.config.SSOPostLogoutRedirectURI)
+	if err != nil || redirect.Host == "" || redirect.User != nil {
+		return "", browserSSOUnavailable()
+	}
+	redirect.Path, redirect.RawPath, redirect.RawQuery, redirect.Fragment = "/", "", "", ""
+	query.Set("post_logout_redirect_uri", redirect.String())
 	query.Set("immediate", "1")
 	if len(cancelReturn) > 0 && cancelReturn[0] != "" {
 		if sanitized := sanitizeBrowserSSOCancelReturn(cancelReturn[0]); sanitized != "" {

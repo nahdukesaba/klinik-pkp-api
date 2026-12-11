@@ -31,7 +31,7 @@ type SummaryOverview struct {
 	TodayVisits         int64        `json:"todayVisits"`
 	TodayUniqueVisitors int64        `json:"todayUniqueVisitors"`
 	TotalPages          int64        `json:"totalPages"`
-	TopPage             *TopPageInfo `json:"topPage"`
+	TopPage             *TopPageInfo `gorm:"-" json:"topPage"`
 }
 
 type DailyStat struct {

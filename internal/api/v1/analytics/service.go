@@ -116,13 +116,22 @@ func (s *Service) GetSummary(ctx context.Context, days int, search string) (*Sum
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	periodStart := todayStart.AddDate(0, 0, -(days - 1))
 
-	var overview SummaryOverview
+	var periodCounts struct {
+		TotalVisits    int64
+		UniqueVisitors int64
+		TotalPages     int64
+	}
 	if err := s.db.WithContext(ctx).
 		Model(&PageVisit{}).
 		Where("created_at >= ?", periodStart).
 		Select("COUNT(*) AS total_visits, COUNT(DISTINCT visitor_hash) AS unique_visitors, COUNT(DISTINCT path) AS total_pages").
-		Scan(&overview).Error; err != nil {
+		Scan(&periodCounts).Error; err != nil {
 		return nil, err
+	}
+	overview := SummaryOverview{
+		TotalVisits:    periodCounts.TotalVisits,
+		UniqueVisitors: periodCounts.UniqueVisitors,
+		TotalPages:     periodCounts.TotalPages,
 	}
 
 	var todayCounts struct {
